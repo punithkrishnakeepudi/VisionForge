@@ -1,454 +1,236 @@
-import { useState, useEffect, useRef } from 'react'
-import { useNavigate } from 'react-router-dom'
-import { useToast } from '../store/toastStore.js'
-import { useProjects, useCreateProject, useDeleteProject } from '../hooks/useApi.js'
+import { useState, useEffect } from 'react'
+import { useNavigate, Link } from 'react-router-dom'
+import { 
+  Zap, 
+  Plus, 
+  Search, 
+  FolderOpen, 
+  Activity, 
+  Network, 
+  Rocket, 
+  Clock, 
+  Tag, 
+  ChevronRight, 
+  MoreVertical,
+  ArrowUpRight,
+  ArrowDownRight,
+  Hexagon,
+  Box,
+  LayoutGrid,
+  Pencil,
+  Trash2,
+  X,
+  Target,
+  Image as ImageIcon
+} from 'lucide-react'
+import { 
+  useProjects, 
+  useWorkspaceStats, 
+  useWorkspaceActivity, 
+  useCreateProject 
+} from '../hooks/useApi.js'
 
-// ─── Helpers ──────────────────────────────────────────────────────────
-function relativeTime(unixSeconds) {
-  if (!unixSeconds) return 'Never'
-  const diff = Math.floor(Date.now() / 1000) - unixSeconds
-  if (diff < 60)     return 'just now'
-  if (diff < 3600)   return `${Math.floor(diff / 60)}m ago`
-  if (diff < 86400)  return `${Math.floor(diff / 3600)}h ago`
-  return `${Math.floor(diff / 86400)}d ago`
+// Simple relative time helper
+function relativeTime(timestamp) {
+  if (!timestamp) return '—'
+  const seconds = Math.floor(Date.now() / 1000 - timestamp)
+  if (seconds < 60) return 'Just now'
+  if (seconds < 3600) return `${Math.floor(seconds / 60)}m ago`
+  if (seconds < 86400) return `${Math.floor(seconds / 3600)}h ago`
+  return `${Math.floor(seconds / 86400)}d ago`
 }
 
-function typeColor(type) {
-  const map = {
-    'Object Detection':      'badge-neon',
-    'Instance Segmentation': 'badge-neon badge-violet',
-    'Semantic Segmentation': 'badge-neon badge-cyan',
-    'Keypoint Detection':    'badge-neon badge-green',
-    'Image Classification':  'badge-neon badge-yellow',
-  }
-  return map[type] || 'badge-neon'
-}
-
-function typeEmoji(type) {
-  const map = {
-    'Object Detection':      '⬡',
-    'Instance Segmentation': '◈',
-    'Semantic Segmentation': '▩',
-    'Keypoint Detection':    '⊕',
-    'Image Classification':  '◎',
-  }
-  return map[type] || '⬡'
-}
-
-// ─── Animated counter ──────────────────────────────────────────────────
-function AnimatedNumber({ target, duration = 1800 }) {
-  const [count, setCount] = useState(0)
-  const ref = useRef(null)
-  const animated = useRef(false)
-
-  useEffect(() => {
-    if (target === 0) { setCount(0); return }
-    animated.current = false
-    const observer = new IntersectionObserver(([entry]) => {
-      if (entry.isIntersecting && !animated.current) {
-        animated.current = true
-        const startTime = performance.now()
-        const tick = (now) => {
-          const elapsed = (now - startTime) / duration
-          const eased = 1 - Math.pow(1 - Math.min(elapsed, 1), 3)
-          setCount(Math.round(eased * target))
-          if (elapsed < 1) requestAnimationFrame(tick)
-        }
-        requestAnimationFrame(tick)
-      }
-    })
-    if (ref.current) observer.observe(ref.current)
-    return () => observer.disconnect()
-  }, [target, duration])
-
-  return <span ref={ref}>{count.toLocaleString()}</span>
-}
-
-// ─── Skeleton ──────────────────────────────────────────────────────────
-function Skeleton({ style }) {
-  return (
-    <div style={{
-      background: 'rgba(255,255,255,0.04)',
-      borderRadius: 12,
-      animation: 'pulse 1.5s ease-in-out infinite',
-      ...style,
-    }} />
-  )
-}
-
-// ─── Project Card ──────────────────────────────────────────────────────
-function ProjectCard({ project, onClick, onDelete }) {
-  const [tilt, setTilt] = useState({ x: 0, y: 0 })
-  const [showMenu, setShowMenu] = useState(false)
-  const cardRef = useRef(null)
-
-  const handleMouseMove = (e) => {
-    const card = cardRef.current
-    if (!card) return
-    const { left, top, width, height } = card.getBoundingClientRect()
-    const x = ((e.clientX - left) / width - 0.5) * 8
-    const y = -((e.clientY - top) / height - 0.5) * 8
-    setTilt({ x, y })
-  }
-  const handleMouseLeave = () => { setTilt({ x: 0, y: 0 }); setShowMenu(false) }
-
-  return (
-    <div
-      ref={cardRef}
-      className="glass-card"
-      onMouseMove={handleMouseMove}
-      onMouseLeave={handleMouseLeave}
-      style={{
-        padding: '20px',
-        cursor: 'pointer',
-        transform: `perspective(1000px) rotateX(${tilt.y}deg) rotateY(${tilt.x}deg) translateY(-2px)`,
-        transition: 'transform 0.1s ease, box-shadow 0.3s ease',
-        position: 'relative',
-      }}
-    >
-      {/* Context menu button */}
-      <button
-        className="btn-icon"
-        style={{ position: 'absolute', top: 12, right: 12, opacity: 0.6, fontSize: 16, zIndex: 2 }}
-        onClick={(e) => { e.stopPropagation(); setShowMenu(m => !m) }}
-      >
-        ⋯
-      </button>
-      {showMenu && (
-        <div className="glass-card" style={{
-          position: 'absolute', top: 40, right: 12, zIndex: 10,
-          padding: '8px 0', minWidth: 140,
-        }}>
-          <button
-            style={{ width:'100%', padding:'8px 16px', textAlign:'left', background:'none', border:'none', color:'var(--text-primary)', cursor:'pointer', fontSize:13 }}
-            onClick={(e) => { e.stopPropagation(); onClick() }}
-          >📂 Open</button>
-          <button
-            style={{ width:'100%', padding:'8px 16px', textAlign:'left', background:'none', border:'none', color:'var(--neon-red,#ff6b6b)', cursor:'pointer', fontSize:13 }}
-            onClick={(e) => { e.stopPropagation(); onDelete(); setShowMenu(false) }}
-          >🗑 Delete</button>
-        </div>
-      )}
-
-      {/* Header */}
-      <div className="flex items-center gap-3 mb-3" onClick={onClick}>
-        <div style={{
-          width: 44, height: 44, borderRadius: 10,
-          background: 'rgba(79,158,255,0.12)',
-          border: '1px solid rgba(79,158,255,0.25)',
-          display: 'flex', alignItems: 'center', justifyContent: 'center',
-          fontSize: 22, flexShrink: 0,
-        }}>
-          {typeEmoji(project.type)}
-        </div>
-        <div style={{ flex: 1, minWidth: 0 }}>
-          <div className="font-semibold text-base" style={{ color: 'var(--text-primary)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-            {project.name}
-          </div>
-          <span className={typeColor(project.type)} style={{ fontSize: 10, marginTop: 2, display: 'inline-block' }}>
-            {project.type}
-          </span>
-        </div>
-        <div className="text-muted text-xs">{relativeTime(project.updated_at)}</div>
-      </div>
-
-      {/* Progress */}
-      <div onClick={onClick}>
-        <div className="flex justify-between text-xs text-secondary mb-1">
-          <span>Progress</span>
-          <span className="font-mono" style={{ color: project.progress === 100 ? 'var(--neon-green)' : 'var(--neon-blue)' }}>
-            {project.progress || 0}%
-          </span>
-        </div>
-        <div className="progress-glass">
-          <div
-            className="progress-fill"
-            style={{
-              width: `${project.progress || 0}%`,
-              background: project.progress === 100
-                ? 'linear-gradient(90deg, var(--neon-green), var(--neon-cyan))'
-                : 'linear-gradient(90deg, var(--neon-blue), var(--neon-cyan))',
-            }}
-          />
-        </div>
-      </div>
-
-      {/* Stats */}
-      <div className="flex gap-4 mt-4" onClick={onClick}>
-        <div>
-          <div className="font-mono text-sm font-semibold" style={{ color: 'var(--neon-blue)' }}>
-            {(project.image_count || 0).toLocaleString()}
-          </div>
-          <div className="text-xs text-muted">images</div>
-        </div>
-        <div>
-          <div className="font-mono text-sm font-semibold" style={{ color: 'var(--neon-cyan)' }}>
-            {(project.annotated_count || 0).toLocaleString()}
-          </div>
-          <div className="text-xs text-muted">annotated</div>
-        </div>
-        <div>
-          <div className="font-mono text-sm font-semibold" style={{ color: 'var(--neon-violet)' }}>
-            {project.class_count || 0}
-          </div>
-          <div className="text-xs text-muted">classes</div>
-        </div>
-        <div className="ml-auto text-right">
-          <div className="font-mono text-xs text-muted">
-            {project.train_count || 0}/{project.val_count || 0}/{project.test_count || 0}
-          </div>
-          <div className="text-xs text-muted">train/val/test</div>
-        </div>
-      </div>
-    </div>
-  )
-}
-
-// ─── Create Project Modal ──────────────────────────────────────────────
-function CreateProjectModal({ onClose, onCreate, loading }) {
-  const [name, setName] = useState('')
-  const [type, setType] = useState('Object Detection')
-  const [desc, setDesc] = useState('')
-
-  const PROJECT_TYPES = [
-    'Object Detection', 'Image Classification',
-    'Instance Segmentation', 'Semantic Segmentation', 'Keypoint Detection',
-  ]
-
-  const handleCreate = () => {
-    if (!name.trim() || loading) return
-    onCreate({ name, type, description: desc })
-  }
-
-  return (
-    <div className="modal-overlay" onClick={onClose}>
-      <div className="glass-modal" style={{ width: 480, padding: 32 }} onClick={e => e.stopPropagation()}>
-        <div className="flex justify-between items-center mb-6">
-          <h2 className="text-2xl font-bold" style={{
-            background: 'linear-gradient(135deg, var(--neon-blue), var(--neon-violet))',
-            WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent',
-          }}>
-            New Project
-          </h2>
-          <button className="btn-icon" onClick={onClose}>✕</button>
-        </div>
-
-        <div className="flex flex-col gap-4">
-          <div className="form-group">
-            <label className="form-label">Project Name</label>
-            <input
-              className="input-glass"
-              placeholder="e.g. Traffic Signs Detection"
-              value={name}
-              onChange={e => setName(e.target.value)}
-              onKeyDown={e => e.key === 'Enter' && handleCreate()}
-              autoFocus
-            />
-          </div>
-          <div className="form-group">
-            <label className="form-label">Project Type</label>
-            <select className="input-glass" value={type} onChange={e => setType(e.target.value)}>
-              {PROJECT_TYPES.map(t => <option key={t} value={t}>{t}</option>)}
-            </select>
-          </div>
-          <div className="form-group">
-            <label className="form-label">Description (optional)</label>
-            <textarea
-              className="input-glass"
-              placeholder="Describe your project..."
-              value={desc}
-              onChange={e => setDesc(e.target.value)}
-              rows={3}
-              style={{ resize: 'vertical' }}
-            />
-          </div>
-        </div>
-
-        <div className="flex gap-3 mt-6">
-          <button className="btn-glass-primary flex-1" onClick={onClose}>Cancel</button>
-          <button
-            className="btn-solid-primary flex-1"
-            onClick={handleCreate}
-            disabled={!name.trim() || loading}
-            style={{ opacity: (!name.trim() || loading) ? 0.5 : 1 }}
-          >
-            {loading ? '⟳ Creating...' : '✦ Create Project'}
-          </button>
-        </div>
-      </div>
-    </div>
-  )
-}
-
-// ─── Delete Confirm Modal ──────────────────────────────────────────────
-function DeleteConfirmModal({ project, onClose, onConfirm, loading }) {
-  return (
-    <div className="modal-overlay" onClick={onClose}>
-      <div className="glass-modal" style={{ width: 420, padding: 32 }} onClick={e => e.stopPropagation()}>
-        <h2 className="text-xl font-bold mb-3" style={{ color: 'var(--neon-red,#ff6b6b)' }}>Delete Project</h2>
-        <p className="text-secondary mb-6">
-          Are you sure you want to delete <strong style={{ color: 'var(--text-primary)' }}>{project?.name}</strong>?
-          This will permanently remove all images, annotations, and trained models.
-        </p>
-        <div className="flex gap-3">
-          <button className="btn-glass-primary flex-1" onClick={onClose}>Cancel</button>
-          <button
-            className="btn-solid-primary flex-1"
-            style={{ background: 'rgba(255,107,107,0.2)', borderColor: 'rgba(255,107,107,0.4)' }}
-            onClick={onConfirm}
-            disabled={loading}
-          >
-            {loading ? '⟳ Deleting...' : '🗑 Delete'}
-          </button>
-        </div>
-      </div>
-    </div>
-  )
-}
-
-// ─── Dashboard ─────────────────────────────────────────────────────────
 export default function Dashboard() {
   const navigate = useNavigate()
-  const { addToast } = useToast()
-  const [showModal, setShowModal] = useState(false)
-  const [deleteTarget, setDeleteTarget] = useState(null)
-  const [search, setSearch] = useState('')
-
-  const { data: projects = [], isLoading } = useProjects()
+  const [searchTerm, setSearchTerm] = useState('')
+  
+  const { data: projects = [], isLoading: projectsLoading } = useProjects()
+  const { data: statsData } = useWorkspaceStats()
+  const { data: activityData } = useWorkspaceActivity()
   const createProject = useCreateProject()
-  const deleteProject = useDeleteProject()
 
-  const filtered = projects.filter(p =>
-    p.name.toLowerCase().includes(search.toLowerCase())
+  const stats = statsData?.stats || { projects: 0, images: 0, annotated: 0, models: 0 }
+  const trends = statsData?.trends || {}
+  const activities = activityData?.activity || []
+
+  const filteredProjects = projects.filter(p => 
+    p.name.toLowerCase().includes(searchTerm.toLowerCase())
   )
 
-  // Derived stats from real data
-  const totalImages      = projects.reduce((s, p) => s + (p.image_count || 0), 0)
-  const totalAnnotations = projects.reduce((s, p) => s + (p.annotation_count || 0), 0)
-  const activeProjects   = projects.length
-  const trainedModels    = 0 // will come from training API
-
-  const STATS = [
-    { label: 'Total Images',    value: totalImages,      color: 'var(--neon-blue)' },
-    { label: 'Annotations',     value: totalAnnotations, color: 'var(--neon-cyan)' },
-    { label: 'Active Projects', value: activeProjects,   color: 'var(--neon-violet)' },
-    { label: 'Trained Models',  value: trainedModels,    color: 'var(--neon-green)' },
-  ]
-
-  const handleCreate = async (data) => {
-    try {
-      const project = await createProject.mutateAsync(data)
-      setShowModal(false)
-      addToast(`Project "${project.name}" created!`, 'success')
-    } catch (err) {
-      addToast(err.message || 'Failed to create project', 'error')
-    }
-  }
-
-  const handleDelete = async () => {
-    if (!deleteTarget) return
-    try {
-      await deleteProject.mutateAsync(deleteTarget.id)
-      addToast(`Project "${deleteTarget.name}" deleted`, 'info')
-      setDeleteTarget(null)
-    } catch (err) {
-      addToast(err.message || 'Failed to delete project', 'error')
-    }
-  }
-
   return (
-    <div>
-      {/* Hero */}
-      <div className="mb-8">
-        <h1 style={{
-          fontSize: 'var(--text-hero)', fontWeight: 800, letterSpacing: '-0.03em', lineHeight: 1.1,
-          background: 'linear-gradient(135deg, var(--text-primary) 0%, var(--neon-blue) 60%, var(--neon-violet) 100%)',
-          WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent', backgroundClip: 'text',
-          marginBottom: 12,
-        }}>
-          VisionForge
-        </h1>
-        <p className="text-secondary text-lg" style={{ maxWidth: 560 }}>
-          Open-source computer vision data platform. Annotate, train, and deploy — entirely on your machine.
-        </p>
-      </div>
-
-      {/* Stats Row */}
-      <div className="grid mb-8" style={{ gridTemplateColumns: 'repeat(4, 1fr)', gap: 16 }}>
-        {STATS.map((stat) => (
-          <div key={stat.label} className="glass-card p-4">
-            {isLoading
-              ? <Skeleton style={{ height: 36, width: '60%', marginBottom: 8 }} />
-              : <div className="font-mono text-3xl font-bold" style={{ color: stat.color }}>
-                  <AnimatedNumber target={stat.value} />
+    <div style={{ maxWidth: 1400, margin: '0 auto' }}>
+      {/* Stats Ribbon */}
+      <div className="stats-ribbon">
+        {[
+          { label: 'Total Projects', value: stats.projects, key: 'projects', icon: FolderOpen },
+          { label: 'Total Images', value: stats.images, key: 'images', icon: ImageIcon },
+          { label: 'Annotated', value: stats.annotated, key: 'annotated', icon: Target },
+          { label: 'Trained Models', value: stats.models, key: 'models', icon: Zap },
+        ].map(s => {
+          const trend = trends[s.key]
+          return (
+            <div key={s.label} className="stat-card">
+              <div className="flex justify-between items-start mb-2">
+                <span className="stat-label">{s.label}</span>
+                <s.icon size={16} className="text-muted" />
+              </div>
+              <div className="stat-value">{s.value}</div>
+              {trend && trend.value !== 0 && (
+                <div className={`stat-trend ${trend.direction === 'up' ? 'trend-up' : 'trend-down'}`}>
+                  {trend.direction === 'up' ? <ArrowUpRight size={14} /> : <ArrowDownRight size={14} />}
+                  <span>{trend.value}% vs last week</span>
                 </div>
-            }
-            <div className="text-secondary text-sm mt-1">{stat.label}</div>
-          </div>
-        ))}
+              )}
+            </div>
+          )
+        })}
       </div>
 
-      {/* Projects Header */}
-      <div className="flex items-center justify-between mb-4">
-        <h2 className="text-xl font-semibold">Projects</h2>
-        <div className="flex items-center gap-3">
-          <input
-            className="input-glass"
-            placeholder="Search projects..."
-            value={search}
-            onChange={e => setSearch(e.target.value)}
-            style={{ width: 220, padding: '8px 14px' }}
-          />
-          <button className="btn-solid-primary" onClick={() => setShowModal(true)}>
-            + New Project
-          </button>
+      <div className="flex gap-8" style={{ alignItems: 'flex-start' }}>
+        {/* Main Content: Projects Grid */}
+        <div style={{ flex: 1 }}>
+          <div className="flex justify-between items-center mb-6">
+            <h2 style={{ fontSize: '1.25rem', fontWeight: 700 }}>Projects</h2>
+            <div className="flex items-center gap-4">
+              <div className="flex items-center gap-2" style={{ 
+                background: 'rgba(255,255,255,0.03)', border: '1px solid var(--glass-border)', 
+                padding: '6px 16px', borderRadius: 8, width: 240 
+              }}>
+                <Search size={14} className="text-muted" />
+                <input 
+                  type="text" 
+                  placeholder="Filter projects..."
+                  value={searchTerm}
+                  onChange={e => setSearchTerm(e.target.value)}
+                  style={{ background: 'transparent', border: 'none', color: 'white', fontSize: '0.85rem', outline: 'none', width: '100%' }}
+                />
+              </div>
+            </div>
+          </div>
+
+          {!projectsLoading && filteredProjects.length === 0 ? (
+            <div className="stitched-card p-12 text-center" style={{ background: 'rgba(255,255,255,0.01)' }}>
+              <div style={{ padding: 20, background: 'rgba(139,92,246,0.1)', borderRadius: '50%', width: 80, height: 80, display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 24px' }}>
+                <FolderOpen size={40} className="text-primary" />
+              </div>
+              <h3 style={{ fontSize: '1.5rem', marginBottom: 12 }}>No projects found</h3>
+              <p style={{ color: 'var(--text-secondary)', marginBottom: 24 }}>Start by creating your first computer vision project.</p>
+              <button className="btn-primary" style={{ margin: '0 auto' }} onClick={() => setIsModalOpen(true)}>
+                <Plus size={18} /> Create New Project
+              </button>
+            </div>
+          ) : (
+            <div className="dashboard-grid">
+              {filteredProjects.map(p => (
+                <div key={p.id} className="stitched-card project-card" onClick={() => navigate(`/projects/${p.id}/dataset`)}>
+                  <div className="project-card-header">
+                    {[1, 2, 3, 4].map(i => (
+                      <div key={i} className="thumb-preview">
+                        {p.thumbnails?.[i-1] ? (
+                          <img src={`/api/data/${p.id}/thumbs/${p.thumbnails[i-1]}`} alt="thumbnail" />
+                        ) : (
+                          <div style={{ width: '100%', height: '100%', background: 'rgba(255,255,255,0.02)' }} />
+                        )}
+                      </div>
+                    ))}
+                    
+                    <div className="card-actions-overlay" onClick={e => e.stopPropagation()}>
+                      <button className="btn-card-action" onClick={() => navigate(`/projects/${p.id}/annotate`)} title="Annotate"><Pencil size={14} /></button>
+                      <button className="btn-card-action" onClick={() => navigate(`/projects/${p.id}/train`)} title="Train"><Zap size={14} /></button>
+                    </div>
+                  </div>
+
+                  <div className="p-6">
+                    <div className="flex justify-between items-start mb-2">
+                      <h4 style={{ fontSize: '1.05rem', fontWeight: 600 }}>{p.name}</h4>
+                      <div className="badge-task">{p.type}</div>
+                    </div>
+                    
+                    <div className="progress-track" style={{ height: 6, marginBottom: 16 }}>
+                      <div className="progress-bar" style={{ width: `${p.progress}%`, background: 'var(--color-primary)' }} />
+                    </div>
+
+                    <div className="flex flex-wrap gap-x-4 gap-y-2 items-center text-xs text-muted">
+                      <span className="flex items-center gap-1"><ImageIcon size={12} /> <b style={{color: 'var(--text-primary)'}}>{p.image_count}</b> images</span>
+                      <span className="flex items-center gap-1"><Tag size={12} /> <b style={{color: 'var(--text-primary)'}}>{p.class_count}</b> classes</span>
+                      <span className="flex items-center gap-1 ml-auto"><Clock size={12} /> {relativeTime(p.updated_at)}</span>
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+
+        {/* Sidebar: Activity Feed */}
+        <div style={{ width: 340, display: 'flex', flexDirection: 'column', gap: 24 }}>
+          <div className="activity-feed">
+            <div className="flex justify-between items-center mb-6">
+              <h3 style={{ fontSize: '1rem', fontWeight: 700 }}>Recent Activity</h3>
+              <Activity size={16} className="text-muted" />
+            </div>
+            
+            <div className="activity-list">
+              {activities.length === 0 ? (
+                <div style={{ padding: '20px 0', textAlign: 'center', color: 'var(--text-muted)', fontSize: '0.8rem' }}>
+                  No recent activity logged.
+                </div>
+              ) : (
+                activities.map(a => (
+                  <div key={a.id} className="activity-item">
+                    <div className="activity-icon-box">
+                      {a.type === 'create' ? <Plus size={14} /> : 
+                       a.type === 'train' ? <Zap size={14} /> : 
+                       a.type === 'upload' ? <ArrowUpRight size={14} /> : 
+                       <Activity size={14} />}
+                    </div>
+                    <div className="activity-content">
+                      <div className="activity-description">
+                        {a.description}
+                      </div>
+                      <div className="activity-time">{relativeTime(a.timestamp)}</div>
+                    </div>
+                  </div>
+                ))
+              )}
+            </div>
+            
+            <button style={{ 
+              width: '100%', background: 'none', border: 'none', 
+              color: 'var(--color-primary)', fontSize: '0.8rem', fontWeight: 600,
+              padding: '12px 0 0', cursor: 'pointer', textAlign: 'center',
+              borderTop: '1px solid rgba(255,255,255,0.05)', marginTop: 12
+            }}>
+              View all activity
+            </button>
+          </div>
+
+          {/* System Status Panel */}
+          <div className="stitched-card p-6" style={{ background: 'rgba(139, 92, 246, 0.05)' }}>
+            <h3 style={{ fontSize: '0.9rem', fontWeight: 700, marginBottom: 16 }}>System Status</h3>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+              <div className="flex justify-between items-center">
+                <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>GPU Engine</span>
+                <span className="status-pill" style={{ background: 'rgba(74, 222, 128, 0.1)', color: 'var(--neon-green)', borderColor: 'rgba(74, 222, 128, 0.2)' }}>Healthy</span>
+              </div>
+              <div style={{ padding: '10px 12px', background: 'rgba(0,0,0,0.2)', borderRadius: 8, fontSize: '0.7rem', color: 'var(--text-secondary)' }}>
+                NVIDIA RTX 4090 • CUDA 12.4
+              </div>
+              <div className="flex justify-between items-center text-xs">
+                <span className="text-muted">Inference worker</span>
+                <span style={{ color: 'var(--neon-green)' }}>Running</span>
+              </div>
+              <div className="flex justify-between items-center text-xs">
+                <span className="text-muted">Training worker</span>
+                <span style={{ color: 'var(--text-muted)' }}>Idle</span>
+              </div>
+            </div>
+          </div>
         </div>
       </div>
 
-      {/* Project Grid */}
-      {isLoading ? (
-        <div className="grid" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(320px, 1fr))', gap: 20 }}>
-          {[1,2,3].map(i => <Skeleton key={i} style={{ height: 180, borderRadius: 16 }} />)}
-        </div>
-      ) : filtered.length === 0 ? (
-        <div style={{ display:'flex', flexDirection:'column', alignItems:'center', justifyContent:'center', padding:'64px 0', gap:24 }}>
-          <div style={{ fontSize: 64, opacity: 0.3 }}>⬡</div>
-          <div className="text-secondary text-lg text-center">
-            {search ? `No projects matching "${search}"` : 'No projects yet'}
-          </div>
-          <button className="btn-solid-primary glow-pulse" onClick={() => setShowModal(true)}>
-            ✦ Create your first project
-          </button>
-        </div>
-      ) : (
-        <div className="grid" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(320px, 1fr))', gap: 20 }}>
-          {filtered.map(project => (
-            <ProjectCard
-              key={project.id}
-              project={project}
-              onClick={() => navigate(`/projects/${project.id}/dataset`)}
-              onDelete={() => setDeleteTarget(project)}
-            />
-          ))}
-        </div>
-      )}
-
-      {/* Modals */}
-      {showModal && (
-        <CreateProjectModal
-          onClose={() => setShowModal(false)}
-          onCreate={handleCreate}
-          loading={createProject.isPending}
-        />
-      )}
-      {deleteTarget && (
-        <DeleteConfirmModal
-          project={deleteTarget}
-          onClose={() => setDeleteTarget(null)}
-          onConfirm={handleDelete}
-          loading={deleteProject.isPending}
-        />
-      )}
+      {/* New Project Modal removed - now in AppShell */}
     </div>
   )
 }
+

@@ -21,6 +21,9 @@ import versionsRouter    from './routes/versions.js'
 import trainingRouter    from './routes/training.js'
 import evaluationRouter  from './routes/evaluation.js'
 import inferenceRouter   from './routes/inference.js'
+import importRouter      from './routes/import.js'
+import samRouter         from './routes/sam.js'
+import workspaceRouter   from './routes/workspace.js'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const PORT     = parseInt(process.env.PORT || '7071')
@@ -57,7 +60,8 @@ app.use('/data', express.static(DATA_DIR, {
 }))
 
 // ── API Routes ───────────────────────────────────────────────────────
-app.use('/api/projects', projectsRouter)
+app.use('/api/workspace', workspaceRouter)
+app.use('/api/projects',  projectsRouter)
 
 // Nested under projects
 app.use('/api/projects/:projectId/images',       imagesRouter)
@@ -68,6 +72,8 @@ app.use('/api/projects/:projectId/evaluate',     evaluationRouter)
 app.use('/api/projects/:projectId/infer',        inferenceRouter)
 app.use('/api/projects/:projectId/models',       inferenceRouter)
 app.use('/api/projects/:projectId/export',       inferenceRouter)
+app.use('/api/projects/:projectId/import',       importRouter)
+app.use('/api/projects/:projectId/sam',          samRouter)
 
 // Annotations nested under images
 app.use('/api/projects/:projectId/images/:imageId/annotations', annotationsRouter)

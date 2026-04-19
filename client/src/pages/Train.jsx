@@ -64,13 +64,13 @@ export default function Train() {
       setRunEpochs(data.total_epochs || epochs)
       setLiveMetrics(prev => [...prev, {
         epoch:    data.epoch,
-        mAP50:    data.mAP50   || 0,
-        mAP50_95: data.mAP50_95 || 0,
+        map50:    data.map50 || 0,
+        map95:    data.map95 || 0,
         box_loss: data.box_loss || 0,
         cls_loss: data.cls_loss || 0,
       }])
       setLogLines(prev => [...prev.slice(-200), {
-        text: `Epoch ${data.epoch}/${data.total_epochs}: box_loss=${(data.box_loss||0).toFixed(3)}, cls_loss=${(data.cls_loss||0).toFixed(3)}, mAP50=${(data.mAP50||0).toFixed(3)}`,
+        text: `Epoch ${data.epoch}/${data.total_epochs}: box_loss=${(data.box_loss||0).toFixed(3)}, cls_loss=${(data.cls_loss||0).toFixed(3)}, map50=${(data.map50||0).toFixed(3)}`,
         type: 'success',
       }])
     })
@@ -292,8 +292,8 @@ export default function Train() {
                   <XAxis dataKey="epoch" tick={{ fill: 'var(--text-muted)', fontSize: 10 }} />
                   <YAxis domain={[0, 1]} tick={{ fill: 'var(--text-muted)', fontSize: 10 }} />
                   <Tooltip content={<CustomTooltip />} />
-                  <Line type="monotone" dataKey="mAP50"    stroke="var(--neon-blue)"   strokeWidth={2}   dot={false} name="mAP@50" />
-                  <Line type="monotone" dataKey="mAP50_95" stroke="var(--neon-violet)" strokeWidth={1.5} dot={false} name="mAP@50-95" strokeDasharray="4 2" />
+                  <Line type="monotone" dataKey="map50"    stroke="var(--neon-blue)"   strokeWidth={2}   dot={false} name="mAP@50" />
+                  <Line type="monotone" dataKey="map95" stroke="var(--neon-violet)" strokeWidth={1.5} dot={false} name="mAP@50-95" strokeDasharray="4 2" />
                 </LineChart>
               </ResponsiveContainer>
             </div>

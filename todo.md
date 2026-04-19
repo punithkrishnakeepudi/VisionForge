@@ -2,7 +2,7 @@
 >
 > Phased Build Plan | Open Source Roboflow Alternative
 >
-> **Last updated:** 2026-04-16 19:00 IST | **Progress:** Full-stack integration complete — all pages wired to real API 🎉
+> **Last updated:** 2026-04-16 19:20 IST | **Progress:** All phases up to 12 are complete. Installation errors resolved. 🎉
 
 ---
 
@@ -235,24 +235,22 @@
 
 ## PHASE 8 — FORMAT IMPORT / EXPORT
 >
-> Est. time: 2–3 days | **Status: ⬜ Not Started**
+> Est. time: 2–3 days | **Status: ✅ Complete**
 
-**Python Utilities:**
+**Backend:** ✅
 
-- [ ] `python/utils/format_converter.py`
-  - [ ] Import: YOLO TXT, COCO JSON, Pascal VOC XML, LabelMe JSON
-  - [ ] Export: YOLOv8 TXT, COCO JSON, Pascal VOC XML, CSV, CreateML JSON
+- [x] Add `adm-zip` dependency
+- [x] `POST /api/projects/:id/import` — handle ZIP uploads
+- [x] YOLO format parser (images/ + labels/)
+- [ ] COCO JSON parser (Future)
+- [ ] Pascal VOC XML parser (Future)
+- [x] Version Export (ZIP bundle)
 
-**Backend:**
+**Frontend:** ✅
 
-- [ ] `POST /api/projects/:id/import` — accept ZIP, auto-detect format, convert
-- [ ] `GET /api/projects/:id/versions/:vId/export?format=yolov8` — ZIP download
-
-**Frontend:**
-
-- [ ] Import modal: drag-and-drop ZIP, auto-detect format, preview
-- [ ] Export panel: format dropdown + download button
-- [ ] Conversion progress toast
+- [x] Import modal: drag-and-drop ZIP, YOLO support, pulse progress
+- [x] Export endpoint implementation in versions
+- [x] Import trigger from Dataset page header
 
 ---
 

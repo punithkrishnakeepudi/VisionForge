@@ -49,7 +49,7 @@ make install
 # Start the full-stack app in development mode
 make dev
 ```
-Open [http://localhost:7070](http://localhost:7070) in your browser.
+Open [http://localhost:7074](http://localhost:7074) in your browser.
 
 ---
 

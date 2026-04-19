@@ -1,18 +1,38 @@
 import { useState } from 'react'
 import { useParams } from 'react-router-dom'
+import { 
+  Plus, 
+  RotateCw, 
+  Sun, 
+  MoveHorizontal, 
+  MoveVertical, 
+  Grid, 
+  Circle, 
+  Droplets, 
+  Crop, 
+  Copy, 
+  LayoutGrid, 
+  Download, 
+  Trash2, 
+  X, 
+  Package, 
+  Loader2,
+  AlertTriangle,
+  Zap
+} from 'lucide-react'
 import { useVersions, useCreateVersion, useDeleteVersion } from '../hooks/useApi.js'
 
 const AUG_OPTIONS = [
-  { id: 'flip',       label: 'Horizontal Flip',  icon: '⟷' },
-  { id: 'vflip',      label: 'Vertical Flip',    icon: '⟺' },
-  { id: 'rotate',     label: 'Rotation ±30°',    icon: '↻' },
-  { id: 'brightness', label: 'Brightness',       icon: '☀' },
-  { id: 'blur',       label: 'Gaussian Blur',    icon: '◎' },
-  { id: 'noise',      label: 'Salt & Pepper',    icon: '∷' },
-  { id: 'hue',        label: 'Hue Shift',        icon: '⊘' },
-  { id: 'crop',       label: 'Random Crop',      icon: '⊡' },
-  { id: 'cutmix',     label: 'CutMix',           icon: '⊞' },
-  { id: 'mosaic',     label: 'Mosaic (4×)',       icon: '⊟' },
+  { id: 'flip',       label: 'Horizontal Flip',  icon: MoveHorizontal },
+  { id: 'vflip',      label: 'Vertical Flip',    icon: MoveVertical },
+  { id: 'rotate',     label: 'Rotation ±30°',    icon: RotateCw },
+  { id: 'brightness', label: 'Brightness',       icon: Sun },
+  { id: 'blur',       label: 'Gaussian Blur',    icon: Circle },
+  { id: 'noise',      label: 'Salt & Pepper',    icon: Grid },
+  { id: 'hue',        label: 'Hue Shift',        icon: Droplets },
+  { id: 'crop',       label: 'Random Crop',      icon: Crop },
+  { id: 'cutmix',     label: 'CutMix',           icon: Copy },
+  { id: 'mosaic',     label: 'Mosaic (4×)',       icon: LayoutGrid },
 ]
 
 const FORMAT_OPTIONS = [
@@ -75,8 +95,8 @@ export default function Versions() {
           <h1 className="text-2xl font-bold">Dataset Versions</h1>
           <p className="text-secondary text-sm mt-1">Generate augmented, versioned exports for training</p>
         </div>
-        <button className="btn-solid-primary" onClick={() => setShowCreate(true)}>
-          + Generate Version
+        <button className="btn-primary" style={{ display: 'flex', alignItems: 'center', gap: 8 }} onClick={() => setShowCreate(true)}>
+          <Plus size={16} /> Generate Version
         </button>
       </div>
 
@@ -85,7 +105,7 @@ export default function Versions() {
         <div className="glass-card p-6 mb-6">
           <div className="flex justify-between mb-4">
             <h3 className="text-lg font-semibold">New Version</h3>
-            <button className="btn-icon" onClick={() => setShowCreate(false)}>✕</button>
+            <button className="btn-icon" onClick={() => setShowCreate(false)}><X size={18} /></button>
           </div>
 
           <div className="grid" style={{ gridTemplateColumns: '1fr 1fr', gap: 24 }}>
@@ -93,22 +113,26 @@ export default function Versions() {
             <div>
               <label className="form-label mb-3">Augmentations</label>
               <div className="grid" style={{ gridTemplateColumns: '1fr 1fr', gap: 6 }}>
-                {AUG_OPTIONS.map(aug => (
-                  <button
-                    key={aug.id}
-                    onClick={() => toggleAug(aug.id)}
-                    style={{
-                      display: 'flex', alignItems: 'center', gap: 8, padding: '7px 10px',
-                      borderRadius: 8,
-                      background: selectedAugs.has(aug.id) ? 'rgba(79,158,255,0.12)' : 'transparent',
-                      border: `1px solid ${selectedAugs.has(aug.id) ? 'rgba(79,158,255,0.4)' : 'var(--glass-border)'}`,
-                      color: selectedAugs.has(aug.id) ? 'var(--neon-blue)' : 'var(--text-secondary)',
-                      cursor: 'pointer', fontSize: 12, fontWeight: 500, transition: 'all 0.2s ease',
-                    }}
-                  >
-                    <span style={{ fontSize: 14 }}>{aug.icon}</span>{aug.label}
-                  </button>
-                ))}
+                {AUG_OPTIONS.map(aug => {
+                  const Icon = aug.icon
+                  return (
+                    <button
+                      key={aug.id}
+                      onClick={() => toggleAug(aug.id)}
+                      style={{
+                        display: 'flex', alignItems: 'center', gap: 10, padding: '10px 12px',
+                        borderRadius: 10,
+                        background: selectedAugs.has(aug.id) ? 'rgba(139, 92, 246, 0.1)' : 'transparent',
+                        border: `1px solid ${selectedAugs.has(aug.id) ? 'rgba(139, 92, 246, 0.3)' : 'var(--glass-border)'}`,
+                        color: selectedAugs.has(aug.id) ? 'var(--color-primary)' : 'var(--text-secondary)',
+                        cursor: 'pointer', fontSize: 13, fontWeight: 500, transition: 'all 0.2s ease',
+                      }}
+                    >
+                      <Icon size={16} />
+                      <span style={{ flex: 1, textAlign: 'left' }}>{aug.label}</span>
+                    </button>
+                  )
+                })}
               </div>
 
               <div className="form-group mt-4">
@@ -173,8 +197,8 @@ export default function Versions() {
                     </div>
                   ))}
                   {(splitTrain + splitVal + splitTest) !== 100 && (
-                    <div className="text-xs" style={{ color: 'var(--neon-red)', marginTop: 2 }}>
-                      ⚠ Split total must equal 100% (currently {splitTrain + splitVal + splitTest}%)
+                    <div className="text-xs flex items-center gap-2" style={{ color: 'var(--neon-red)', marginTop: 8 }}>
+                      <AlertTriangle size={14} /> Split total must equal 100% (currently {splitTrain + splitVal + splitTest}%)
                     </div>
                   )}
                 </div>
@@ -185,12 +209,12 @@ export default function Versions() {
           <div className="flex gap-3 mt-6">
             <button className="btn-glass-primary flex-1" onClick={() => setShowCreate(false)}>Cancel</button>
             <button
-              className="btn-solid-primary flex-1"
+              className="btn-primary flex-1"
+              style={{ display: 'flex', alignItems: 'center', gap: 8, justifyContent: 'center' }}
               onClick={handleCreate}
               disabled={createVersion.isPending || (splitTrain + splitVal + splitTest) !== 100}
-              style={{ opacity: createVersion.isPending ? 0.6 : 1 }}
             >
-              {createVersion.isPending ? '⏳ Generating…' : '✦ Generate Version'}
+              {createVersion.isPending ? <><Loader2 size={16} className="animate-spin" /> Generating…</> : <><Zap size={16} /> Generate Version</>}
             </button>
           </div>
         </div>
@@ -206,9 +230,9 @@ export default function Versions() {
       )}
 
       {!isLoading && (!versions || versions.length === 0) && (
-        <div style={{ textAlign: 'center', padding: '80px 0', opacity: 0.5 }}>
-          <div style={{ fontSize: 48, marginBottom: 12 }}>📦</div>
-          <div className="text-secondary">No versions yet. Generate your first export.</div>
+        <div style={{ textAlign: 'center', padding: '100px 0', opacity: 0.5 }}>
+          <div style={{ marginBottom: 16 }}><Package size={64} className="mx-auto text-muted" /></div>
+          <div className="text-secondary text-lg">No versions yet. Generate your first export.</div>
         </div>
       )}
 
@@ -223,24 +247,26 @@ export default function Versions() {
               <div className="flex justify-between items-start">
                 <div>
                   <div className="flex items-center gap-3 mb-1">
-                    <span className="font-mono text-xl font-bold" style={{ color: 'var(--neon-blue)' }}>v{v.version || v.id}</span>
+                    <span className="font-mono text-xl font-bold" style={{ color: 'var(--neon-blue)' }}>v{v.version_num || v.id}</span>
                     <span className={`badge-neon ${STATUS_COLOR[v.status] || ''}`} style={{ fontSize: 10 }}>
                       {(v.status || 'ready').toUpperCase()}
                     </span>
                   </div>
                   <div className="text-muted text-xs">{v.created_at ? new Date(v.created_at).toLocaleString() : '—'}</div>
                 </div>
-                <div className="flex gap-2">
-                  <a
-                    href={`/api/projects/${projectId}/versions/${v.id}/download`}
-                    className="btn-glass-primary"
-                    style={{ padding: '6px 14px', fontSize: 12, textDecoration: 'none', display: 'inline-block' }}
-                    download
-                  >
-                    ⬇ Download
-                  </a>
-                  <button className="btn-icon" title="Delete version" onClick={() => handleDelete(v.id)} style={{ color: 'var(--neon-red)' }}>🗑</button>
-                </div>
+                  <div className="flex gap-2">
+                    <a
+                      href={`/api/projects/${projectId}/versions/${v.id}/download`}
+                      className="btn-secondary"
+                      style={{ padding: '8px 16px', fontSize: 13, textDecoration: 'none', display: 'flex', alignItems: 'center', gap: 8 }}
+                      download
+                    >
+                      <Download size={14} /> Download
+                    </a>
+                    <button className="btn-icon" title="Delete version" onClick={() => handleDelete(v.id)} style={{ color: 'var(--neon-red)' }}>
+                      <Trash2 size={16} />
+                    </button>
+                  </div>
               </div>
 
               {/* Split bar */}

@@ -6,14 +6,16 @@ import Dataset from './pages/Dataset.jsx'
 import Versions from './pages/Versions.jsx'
 import Train from './pages/Train.jsx'
 import Evaluate from './pages/Evaluate.jsx'
+import ProjectUpload from './pages/Upload.jsx'
 import Deploy from './pages/Deploy.jsx'
 
 export default function App() {
   return (
     <AppShell>
       <Routes>
-        <Route path="/" element={<Navigate to="/dashboard" replace />} />
-        <Route path="/dashboard" element={<Dashboard />} />
+        <Route path="/" element={<Navigate to="/home" replace />} />
+        <Route path="/home" element={<Dashboard />} />
+        <Route path="/projects/:projectId/upload" element={<ProjectUpload />} />
         <Route path="/projects/:projectId/annotate" element={<Annotate />} />
         <Route path="/projects/:projectId/dataset" element={<Dataset />} />
         <Route path="/projects/:projectId/versions" element={<Versions />} />

@@ -3,6 +3,7 @@ import { v4 as uuid } from 'uuid'
 import path from 'path'
 import fs from 'fs'
 import { spawn } from 'child_process'
+import AdmZip from 'adm-zip'
 import db from '../db/database.js'
 import { ok, fail, wrap } from '../utils/response.js'
 import { versionsDir } from '../utils/fs.js'
@@ -17,17 +18,17 @@ router.get('/', wrap((req, res) => {
   `).all(projectId)
 
   return ok(res, {
-    versions: versions.map(v => ({
-      ...v,
-      config: JSON.parse(v.config),
-    }))
+    versions: versions.map(v => {
+      const config = JSON.parse(v.config || '{}')
+      return { ...v, ...config, config }
+    })
   })
 }))
 
 // ── POST /api/projects/:projectId/versions ────────────────────────────
 router.post('/', wrap(async (req, res) => {
   const { projectId } = req.params
-  const { tag, config = {}, format = 'yolov8', split = { train: 70, val: 20, test: 10 } } = req.body
+  const { tag, format = 'yolov8', ...config } = req.body
 
   const project = db.prepare('SELECT * FROM projects WHERE id = ?').get(projectId)
   if (!project) return fail(res, 'Project not found', 404)
@@ -47,7 +48,8 @@ router.post('/', wrap(async (req, res) => {
 
   // Kick off Python augmentation worker asynchronously
   const io = req.app.get('io')
-  _runAugmentation(id, projectId, vDir, config, split, io)
+  const splitRatio = { train: config.split_train || 70, val: config.split_val || 20, test: config.split_test || 10 }
+  _runAugmentation(id, projectId, vDir, config, splitRatio, io)
 
   return ok(res, {
     version: {
@@ -59,9 +61,11 @@ router.post('/', wrap(async (req, res) => {
 
 // ── GET /api/projects/:projectId/versions/:vId ────────────────────────
 router.get('/:vId', wrap((req, res) => {
-  const version = db.prepare('SELECT * FROM versions WHERE id = ? AND project_id = ?').get(req.params.vId, req.params.projectId)
+  const { vId, projectId } = req.params
+  const version = db.prepare('SELECT * FROM versions WHERE id = ? AND project_id = ?').get(vId, projectId)
   if (!version) return fail(res, 'Version not found', 404)
-  return ok(res, { version: { ...version, config: JSON.parse(version.config) } })
+  const config = JSON.parse(version.config || '{}')
+  return ok(res, { version: { ...version, ...config, config } })
 }))
 
 // ── DELETE /api/projects/:projectId/versions/:vId ────────────────────
@@ -74,6 +78,28 @@ router.delete('/:vId', wrap((req, res) => {
   }
   db.prepare('DELETE FROM versions WHERE id = ?').run(req.params.vId)
   return ok(res, { message: 'Version deleted' })
+}))
+
+// ── GET /api/projects/:projectId/versions/:vId/export ─────────────────
+router.get('/:vId/export', wrap(async (req, res) => {
+  const { vId, projectId } = req.params
+  const version = db.prepare('SELECT * FROM versions WHERE id = ? AND project_id = ?').get(vId, projectId)
+  
+  if (!version) return fail(res, 'Version not found', 404)
+  if (version.status !== 'complete') return fail(res, 'Version is not ready for export', 400)
+
+  const zip = new AdmZip()
+  if (fs.existsSync(version.dir_path)) {
+    zip.addLocalFolder(version.dir_path)
+    const buffer = zip.toBuffer()
+    
+    res.set('Content-Type', 'application/zip')
+    res.set('Content-Disposition', `attachment; filename="version-${version.version_num}.zip"`)
+    res.set('Content-Length', buffer.length)
+    res.send(buffer)
+  } else {
+    fail(res, 'Version data directory missing', 404)
+  }
 }))
 
 // ── Internal: run python augmentation worker ──────────────────────────

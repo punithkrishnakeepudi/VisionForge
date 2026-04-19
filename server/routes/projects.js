@@ -3,6 +3,7 @@ import { v4 as uuid } from 'uuid'
 import db from '../db/database.js'
 import { ok, fail, wrap } from '../utils/response.js'
 import { ensureProjectDirs, removeProjectDirs } from '../utils/fs.js'
+import { logActivity } from '../utils/activity.js'
 
 const router = Router()
 
@@ -14,7 +15,10 @@ router.get('/', wrap((req, res) => {
       COUNT(DISTINCT i.id)  AS image_count,
       COUNT(DISTINCT a.id)  AS annotation_count,
       COUNT(DISTINCT c.id)  AS class_count,
-      SUM(CASE WHEN i.status = 'annotated' THEN 1 ELSE 0 END) AS annotated_count
+      SUM(CASE WHEN i.status = 'annotated' THEN 1 ELSE 0 END) AS annotated_count,
+      (SELECT json_group_array(filename) FROM (
+         SELECT filename FROM images WHERE project_id = p.id ORDER BY created_at DESC LIMIT 4
+      )) as thumbnails
     FROM projects p
     LEFT JOIN images i ON i.project_id = p.id
     LEFT JOIN annotations a ON a.project_id = p.id
@@ -26,6 +30,7 @@ router.get('/', wrap((req, res) => {
   return ok(res, {
     projects: projects.map(p => ({
       ...p,
+      thumbnails: JSON.parse(p.thumbnails || '[]'),
       progress: p.image_count > 0
         ? Math.round((p.annotated_count / p.image_count) * 100)
         : 0,
@@ -44,6 +49,7 @@ router.post('/', wrap((req, res) => {
   `).run(id, name.trim(), type, description)
 
   ensureProjectDirs(id)
+  logActivity({ type: 'create', description: `Created new project: ${name}`, projectId: id })
 
   const project = db.prepare('SELECT * FROM projects WHERE id = ?').get(id)
   return ok(res, { project }, 201)
@@ -102,6 +108,7 @@ router.delete('/:id', wrap((req, res) => {
 
   db.prepare('DELETE FROM projects WHERE id = ?').run(req.params.id)
   removeProjectDirs(req.params.id)
+  logActivity({ type: 'delete', description: `Deleted project: ${project.name}` })
 
   return ok(res, { message: 'Project deleted' })
 }))

@@ -1,15 +1,30 @@
 import { useState } from 'react'
 import { useParams } from 'react-router-dom'
+import { 
+  Zap, 
+  Cpu, 
+  Smartphone, 
+  Apple, 
+  Box, 
+  Flame, 
+  Play, 
+  Square as SquareIcon, 
+  Download, 
+  ChevronRight,
+  Code,
+  Terminal,
+  Activity
+} from 'lucide-react'
 import { useModels } from '../hooks/useApi.js'
 import api from '../lib/api.js'
 
 const EXPORT_FORMATS = [
-  { id: 'pytorch',   label: 'PyTorch',         icon: '🔥', ext: '.pt',      desc: 'Best for further training' },
-  { id: 'onnx',      label: 'ONNX',            icon: '⚙',  ext: '.onnx',   desc: 'Universal deployment' },
-  { id: 'tensorrt',  label: 'TensorRT',        icon: '⚡', ext: '.engine',  desc: 'NVIDIA GPU inference' },
-  { id: 'tflite',    label: 'TensorFlow Lite', icon: '📱', ext: '.tflite',  desc: 'Mobile / Edge' },
-  { id: 'coreml',    label: 'CoreML',          icon: '🍎', ext: '.mlmodel', desc: 'Apple Silicon' },
-  { id: 'openvino',  label: 'OpenVINO',        icon: '🔷', ext: '.xml',     desc: 'Intel inference' },
+  { id: 'pytorch',   label: 'PyTorch',         icon: Flame,       ext: '.pt',      desc: 'Best for further training' },
+  { id: 'onnx',      label: 'ONNX',            icon: Cpu,         ext: '.onnx',   desc: 'Universal deployment' },
+  { id: 'tensorrt',  label: 'TensorRT',        icon: Zap,         ext: '.engine',  desc: 'NVIDIA GPU inference' },
+  { id: 'tflite',    label: 'TensorFlow Lite', icon: Smartphone,  ext: '.tflite',  desc: 'Mobile / Edge' },
+  { id: 'coreml',    label: 'CoreML',          icon: Apple,       ext: '.mlmodel', desc: 'Apple Silicon' },
+  { id: 'openvino',  label: 'OpenVINO',        icon: Box,         ext: '.xml',     desc: 'Intel inference' },
 ]
 
 const API_CODE = (format, projectId) => `import requests
@@ -160,16 +175,16 @@ export default function Deploy() {
                   key={f.id}
                   onClick={() => setSelectedFormat(f.id)}
                   style={{
-                    display: 'flex', alignItems: 'center', gap: 8, padding: '8px 10px',
-                    borderRadius: 8,
-                    background: selectedFormat === f.id ? 'rgba(168,85,247,0.12)' : 'transparent',
-                    border: `1px solid ${selectedFormat === f.id ? 'rgba(168,85,247,0.4)' : 'var(--glass-border)'}`,
+                    display: 'flex', alignItems: 'center', gap: 10, padding: '10px 12px',
+                    borderRadius: 12,
+                    background: selectedFormat === f.id ? 'rgba(139, 92, 246, 0.12)' : 'transparent',
+                    border: `1px solid ${selectedFormat === f.id ? 'rgba(139, 92, 246, 0.4)' : 'var(--glass-border)'}`,
                     cursor: 'pointer', textAlign: 'left', transition: 'all 0.2s ease',
                   }}
                 >
-                  <span style={{ fontSize: 18 }}>{f.icon}</span>
-                  <div>
-                    <div className="text-xs font-semibold" style={{ color: selectedFormat === f.id ? 'var(--neon-violet)' : 'var(--text-primary)' }}>{f.label}</div>
+                  <f.icon size={20} className={selectedFormat === f.id ? 'text-violet' : 'text-muted'} />
+                  <div style={{ flex: 1, minWidth: 0 }}>
+                    <div className="text-xs font-bold" style={{ color: selectedFormat === f.id ? 'var(--neon-violet)' : 'var(--text-primary)' }}>{f.label}</div>
                     <div className="text-xs text-muted truncate">{f.desc}</div>
                   </div>
                 </button>
@@ -219,12 +234,12 @@ export default function Deploy() {
             )}
 
             <button
-              className="btn-solid-primary w-full mt-4"
+              className="btn-primary w-full mt-4"
               onClick={handleExport}
               disabled={exporting || !selectedModel}
-              style={{ opacity: (exporting || !selectedModel) ? 0.6 : 1 }}
+              style={{ opacity: (exporting || !selectedModel) ? 0.6 : 1, display: 'flex', alignItems: 'center', gap: 8, justifyContent: 'center' }}
             >
-              {exporting ? '⏳ Exporting…' : '⬇ Export Model'}
+              {exporting ? <><Loader2 size={16} className="animate-spin" /> Exporting…</> : <><Download size={16} /> Export Model</>}
             </button>
           </div>
         </div>
@@ -243,20 +258,20 @@ export default function Deploy() {
             </div>
             <div className="flex gap-3">
               <button
-                className="btn-solid-primary flex-1"
+                className="btn-primary flex-1"
                 onClick={handleStartEndpoint}
                 disabled={endpoint === 'started' || !selectedModel}
-                style={{ opacity: (endpoint === 'started' || !selectedModel) ? 0.5 : 1 }}
+                style={{ opacity: (endpoint === 'started' || !selectedModel) ? 0.5 : 1, display: 'flex', alignItems: 'center', gap: 8, justifyContent: 'center' }}
               >
-                ▶ Start Endpoint
+                <Play size={14} fill="currentColor" /> Start Endpoint
               </button>
               <button
                 className="btn-danger flex-1"
                 onClick={handleStopEndpoint}
                 disabled={endpoint === 'stopped'}
-                style={{ opacity: endpoint === 'stopped' ? 0.5 : 1 }}
+                style={{ opacity: endpoint === 'stopped' ? 0.5 : 1, display: 'flex', alignItems: 'center', gap: 8, justifyContent: 'center' }}
               >
-                ■ Stop
+                <SquareIcon size={14} fill="currentColor" /> Stop
               </button>
             </div>
           </div>
@@ -264,7 +279,7 @@ export default function Deploy() {
           {/* Code snippets */}
           <div className="glass-card overflow-hidden flex-1">
             <div className="flex gap-0" style={{ borderBottom: '1px solid var(--glass-border)' }}>
-              {[['python', 'Python'], ['curl', 'cURL']].map(([id, label]) => (
+              {[['python', 'Python', Code], ['curl', 'cURL', Terminal]].map(([id, label, Icon]) => (
                 <button
                   key={id}
                   onClick={() => setTab(id)}
@@ -274,9 +289,10 @@ export default function Deploy() {
                     borderRight: '1px solid var(--glass-border)',
                     color: tab === id ? 'var(--neon-blue)' : 'var(--text-secondary)',
                     fontWeight: 600, fontSize: 13, cursor: 'pointer', transition: 'all 0.15s ease',
+                    display: 'flex', alignItems: 'center', gap: 8, justifyContent: 'center'
                   }}
                 >
-                  {label}
+                  <Icon size={14} /> {label}
                 </button>
               ))}
             </div>

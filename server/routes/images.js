@@ -8,6 +8,8 @@ import { v4 as uuid } from 'uuid'
 import db from '../db/database.js'
 import { ok, fail, wrap } from '../utils/response.js'
 import { imagesDir, thumbsDir } from '../utils/fs.js'
+import { spawn } from 'child_process'
+import { logActivity } from '../utils/activity.js'
 
 const router = Router({ mergeParams: true })
 
@@ -28,7 +30,10 @@ const upload = multer({
   storage,
   limits: { fileSize: 2 * 1024 * 1024 * 1024 }, // 2GB
   fileFilter: (req, file, cb) => {
-    const allowed = ['image/jpeg','image/jpg','image/png','image/webp','image/bmp','image/gif','image/tiff']
+    const allowed = [
+      'image/jpeg','image/jpg','image/png','image/webp','image/bmp','image/gif','image/tiff',
+      'video/mp4', 'video/quicktime', 'video/x-msvideo', 'video/x-matroska'
+    ]
     cb(null, allowed.includes(file.mimetype))
   },
 })
@@ -97,8 +102,8 @@ router.post('/upload', upload.array('files', 500), wrap(async (req, res) => {
   const results = []
 
   const insertImage = db.prepare(`
-    INSERT INTO images (id, project_id, filename, original_name, width, height, file_size, split, thumb_path)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+    INSERT INTO images (id, project_id, filename, original_name, width, height, file_size, split, thumb_path, hash, batch_name)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
   `)
 
   // Process all files in parallel
@@ -113,6 +118,16 @@ router.post('/upload', upload.array('files', 500), wrap(async (req, res) => {
       const meta = await sharp(file.path).rotate().metadata()
       await makeThumbnail(file.path, thumbPath)
 
+      // Calculate hash
+      const hash = hashFile(file.path)
+      const existing = db.prepare('SELECT id FROM images WHERE project_id = ? AND hash = ?').get(projectId, hash)
+      
+      if (existing && req.body.skipDuplicates === 'true') {
+        fs.unlinkSync(file.path)
+        results.push({ original_name: file.originalname, status: 'skipped', duplicate_of: existing.id })
+        return
+      }
+
       const id = uuid()
       insertImage.run(
         id, projectId,
@@ -123,6 +138,8 @@ router.post('/upload', upload.array('files', 500), wrap(async (req, res) => {
         file.size,
         split,
         thumbPath,
+        hash,
+        req.body.batchName || null
       )
 
       results.push({
@@ -262,4 +279,62 @@ router.post('/split', wrap((req, res) => {
   })
 }))
 
+// ── POST /api/projects/:projectId/images/video ──────────────────────
+router.post('/video', upload.single('file'), wrap(async (req, res) => {
+  const { projectId } = req.params
+  const { mode = 'every_n_frames', value = 30, split = 'train', batchName } = req.body
+  
+  if (!req.file) return fail(res, 'No video file provided', 400)
+  
+  const videoPath = req.file.path
+  const outputDir = imagesDir(projectId)
+  const thumbDir = thumbsDir(projectId)
+  fs.mkdirSync(thumbDir, { recursive: true })
+  
+  const workerPath = path.join(process.cwd(), '../python/workers/video_worker.py')
+  const py = spawn('python3', [workerPath, videoPath, outputDir, mode, value])
+  
+  const io = req.app.get('io')
+  const room = `project:${projectId}:upload`
+
+  let extractedCount = 0
+
+  py.stdout.on('data', async (data) => {
+    try {
+      const msg = JSON.parse(data.toString())
+      if (msg.type === 'progress') {
+        extractedCount++
+        // Generate thumb for extracted frame
+        const srcPath = path.join(outputDir, msg.filename)
+        const thumbName = `thumb_${msg.filename}.jpg`
+        const thumbPath = path.join(thumbDir, thumbName)
+        await makeThumbnail(srcPath, thumbPath)
+        
+        // Add to DB
+        const id = uuid()
+        const meta = await sharp(srcPath).metadata()
+        const hash = hashFile(srcPath)
+        
+        db.prepare(`
+          INSERT INTO images (id, project_id, filename, original_name, width, height, file_size, split, thumb_path, hash, batch_name)
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        `).run(id, projectId, msg.filename, `${req.file.originalname}_frame_${msg.frame_idx}`, 
+               meta.width, meta.height, fs.statSync(srcPath).size, split, thumbPath, hash, batchName || null)
+        
+        io?.to(room).emit('upload:item', { id, filename: msg.filename, status: 'uploaded' })
+      }
+      io?.to(room).emit('upload:progress', msg)
+    } catch (e) {}
+  })
+
+  py.on('close', (code) => {
+    // Cleanup temporary video file
+    if (fs.existsSync(videoPath)) fs.unlinkSync(videoPath)
+    logActivity({ type: 'upload', description: `Extracted ${extractedCount} frames from ${req.file.originalname}`, projectId })
+  })
+
+  return ok(res, { message: 'Extraction started', filename: req.file.originalname })
+}))
+
 export default router
+

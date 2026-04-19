@@ -148,7 +148,7 @@ async function main() {
   if (DEV) {
     log('Client', COLORS.cyan, 'Starting Vite dev server...')
     const clientProc = spawnProc('Client', COLORS.cyan,
-      'npm run dev -- --port 7070',
+      'npm run dev -- --port 7074 --strictPort',
       path.join(__dirname, 'client')
     )
     procs.push(clientProc)
@@ -158,7 +158,7 @@ async function main() {
 
   console.log('\n' + '─'.repeat(56))
   console.log(`  ${COLORS.green}✓${COLORS.reset} VisionForge is running!`)
-  console.log(`  ${COLORS.cyan}→${COLORS.reset} Frontend:  http://localhost:${DEV ? 7070 : 7071}`)
+  console.log(`  ${COLORS.cyan}→${COLORS.reset} Frontend:  http://localhost:${DEV ? 7074 : 7071}`)
   console.log(`  ${COLORS.cyan}→${COLORS.reset} API:       http://localhost:7071/api`)
   if (!NO_PY && hasPython) {
     console.log(`  ${COLORS.cyan}→${COLORS.reset} Python:    http://localhost:7072`)

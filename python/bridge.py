@@ -21,6 +21,7 @@ from pathlib import Path
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
+from workers.sam_worker import SAMWorker
 
 # ── Optional ultralytics import ──────────────────────────────────────
 try:
@@ -70,6 +71,11 @@ class ExportRequest(BaseModel):
     half: bool = False
     dynamic: bool = False
     imgsz: int = 640
+
+class SamRequest(BaseModel):
+    image_path: str
+    points: list[list[float]]
+    labels: list[int]
 
 # ── Health ────────────────────────────────────────────────────────────
 @app.get("/health")
@@ -135,24 +141,28 @@ def infer(req: InferRequest):
     }
 
 # ── Export ────────────────────────────────────────────────────────────
-@app.post("/export")
-def export_model(req: ExportRequest):
+    return {"ok": True, "export_path": str(export_path), "format": req.format}
+
+# ── SAM ──────────────────────────────────────────────────────────────
+_sam_worker = None
+
+@app.post("/sam")
+def sam_segment(req: SamRequest):
+    global _sam_worker
     if not ULTRALYTICS_AVAILABLE:
         raise HTTPException(503, "ultralytics not installed")
+    
+    if _sam_worker is None:
+        try:
+            _sam_worker = SAMWorker()
+        except Exception as e:
+            raise HTTPException(500, f"Failed to load SAM: {e}")
 
-    weights = Path(req.weights_path)
-    if not weights.exists():
-        raise HTTPException(404, f"Weights not found: {req.weights_path}")
-
-    model = YOLO(str(weights))
-    export_path = model.export(
-        format=req.format,
-        half=req.half,
-        dynamic=req.dynamic,
-        imgsz=req.imgsz,
-    )
-
-    return {"ok": True, "export_path": str(export_path), "format": req.format}
+    result = _sam_worker.segment(req.image_path, req.points, req.labels)
+    if "error" in result:
+        raise HTTPException(400, result["error"])
+    
+    return result
 
 
 if __name__ == "__main__":

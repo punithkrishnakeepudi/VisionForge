@@ -193,3 +193,41 @@ export function useModels(projectId) {
     enabled:  !!projectId,
   })
 }
+
+// ── AI Assist ─────────────────────────────────────────────────────────
+export function useSam(projectId) {
+  return useMutation({
+    mutationFn: (data) => api.post(`/projects/${projectId}/sam`, data).then(r => r.data),
+  })
+}
+
+// ── System / Health ──────────────────────────────────────────────────
+export function useHealth() {
+  return useQuery({
+    queryKey: ['health'],
+    queryFn:  () => api.get('/health'),
+    refetchInterval: 30_000,
+  })
+}
+
+export function useWorkspaceStats() {
+  return useQuery({
+    queryKey: ['workspace-stats'],
+    queryFn:  () => api.get('/workspace/stats'),
+  })
+}
+
+export function useWorkspaceActivity() {
+  return useQuery({
+    queryKey: ['workspace-activity'],
+    queryFn:  () => api.get('/workspace/activity'),
+  })
+}
+
+export function useGpuInfo() {
+  return useQuery({
+    queryKey: ['gpu-info'],
+    queryFn:  () => api.get('/projects/none/train/gpu/info'), // Using projects/none for global info
+    refetchInterval: 60_000,
+  })
+}

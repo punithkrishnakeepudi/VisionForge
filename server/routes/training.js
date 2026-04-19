@@ -6,6 +6,7 @@ import { spawn, execSync } from 'child_process'
 import db from '../db/database.js'
 import { ok, fail, wrap } from '../utils/response.js'
 import { runsDir } from '../utils/fs.js'
+import { logActivity } from '../utils/activity.js'
 
 const router = Router({ mergeParams: true })
 
@@ -18,11 +19,11 @@ router.get('/', wrap((req, res) => {
     SELECT * FROM training_runs WHERE project_id = ? ORDER BY created_at DESC
   `).all(req.params.projectId)
   return ok(res, {
-    runs: runs.map(r => ({
-      ...r,
-      config: JSON.parse(r.config || '{}'),
-      metrics: JSON.parse(r.metrics || '{}'),
-    }))
+    runs: runs.map(r => {
+      const config = JSON.parse(r.config || '{}')
+      const metrics = JSON.parse(r.metrics || '{}')
+      return { ...r, ...config, ...metrics.latest, config, metrics }
+    })
   })
 }))
 
@@ -57,6 +58,7 @@ router.post('/', wrap(async (req, res) => {
 
   const io = req.app.get('io')
   _spawnTraining(id, projectId, config, logPath, io)
+  logActivity({ type: 'train', description: `Started training run on ${project.name} (model: ${model})`, projectId })
 
   return ok(res, { run: { id, status: 'running', config } }, 201)
 }))
@@ -66,8 +68,10 @@ router.get('/:runId', wrap((req, res) => {
   const run = db.prepare('SELECT * FROM training_runs WHERE id = ? AND project_id = ?')
     .get(req.params.runId, req.params.projectId)
   if (!run) return fail(res, 'Run not found', 404)
+  const config = JSON.parse(run.config || '{}')
+  const metrics = JSON.parse(run.metrics || '{}')
   return ok(res, {
-    run: { ...run, config: JSON.parse(run.config), metrics: JSON.parse(run.metrics || '{}') }
+    run: { ...run, ...config, ...metrics.latest, config, metrics }
   })
 }))
 
@@ -153,7 +157,8 @@ function _spawnTraining(runId, projectId, config, logPath, io) {
       const lines = text.split('\n').filter(Boolean)
       for (const line of lines) {
         const msg = JSON.parse(line)
-        io?.to(room).emit('training:update', { runId, ...msg })
+        const eventName = msg.type === 'epoch' ? 'training:epoch' : 'training:log'
+        io?.to(room).emit(eventName, { runId, ...msg })
 
         if (msg.type === 'epoch') {
           const metrics = JSON.parse(
@@ -177,6 +182,11 @@ function _spawnTraining(runId, projectId, config, logPath, io) {
     const status = code === 0 ? 'complete' : 'error'
     db.prepare('UPDATE training_runs SET status = ?, finished_at = unixepoch() WHERE id = ?').run(status, runId)
     io?.to(room).emit('training:done', { runId, status })
+    
+    if (status === 'complete') {
+      const project = db.prepare('SELECT p.name FROM projects p JOIN training_runs r ON r.project_id = p.id WHERE r.id = ?').get(runId)
+      logActivity({ type: 'train_done', description: `Training completed for ${project.name}`, projectId })
+    }
   })
 }
 
@@ -197,7 +207,7 @@ function _simulateTraining(runId, projectId, config, logPath, io) {
     const msg = JSON.stringify({ type: 'epoch', epoch, epochs, map50, map95, box_loss: boxLoss, cls_loss: clsLoss })
     stream.write(msg + '\n')
 
-    io?.to(room).emit('training:update', { runId, type: 'epoch', epoch, epochs, map50, map95, box_loss: boxLoss, cls_loss: clsLoss })
+    io?.to(room).emit('training:epoch', { runId, type: 'epoch', epoch, epochs, map50, map95, box_loss: boxLoss, cls_loss: clsLoss })
 
     const metrics = JSON.parse(db.prepare('SELECT metrics FROM training_runs WHERE id = ?').get(runId)?.metrics || '{}')
     if (!metrics.epochs) metrics.epochs = []

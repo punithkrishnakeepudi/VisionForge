@@ -6,6 +6,16 @@ import {
 } from 'recharts'
 import { useModels } from '../hooks/useApi.js'
 import api from '../lib/api.js'
+import { 
+  Activity, 
+  Zap, 
+  Loader2, 
+  AlertTriangle, 
+  Network, 
+  BarChart2, 
+  Info,
+  Play
+} from 'lucide-react'
 
 const CONF_MATRIX_PLACEHOLDER = [
   [93, 2,  1,  4],
@@ -48,14 +58,14 @@ export default function Evaluate() {
 
   const radarData = selectedModel ? [
     { metric: 'mAP@50',    value: (evalResult?.map50    ?? selectedModel.map50    ?? 0) * 100 },
-    { metric: 'mAP@50-95', value: (evalResult?.map50_95 ?? selectedModel.map50_95 ?? 0) * 100 },
+    { metric: 'mAP@50-95', value: (evalResult?.map95    ?? selectedModel.map95    ?? 0) * 100 },
     { metric: 'Precision', value: (evalResult?.precision ?? 0) * 100 },
     { metric: 'Recall',    value: (evalResult?.recall    ?? 0) * 100 },
     { metric: 'FPS',       value: Math.min(100, (evalResult?.fps ?? 0) / 3.5) },
   ] : []
 
-  const classAP = evalResult?.class_ap
-    ? Object.entries(evalResult.class_ap).map(([cls, ap]) => ({ class: cls, ap }))
+  const classAP = evalResult?.per_class
+    ? evalResult.per_class.map(c => ({ class: c.name, ap: c.ap50 }))
     : []
 
   const handleEvaluate = async () => {
@@ -85,18 +95,19 @@ export default function Evaluate() {
           <p className="text-secondary text-sm mt-1">Analyze model performance on the test set</p>
         </div>
         <button
-          className="btn-solid-primary"
+          className="btn-primary"
           onClick={handleEvaluate}
           disabled={running || !selectedModel}
-          style={{ opacity: (running || !selectedModel) ? 0.6 : 1 }}
+          style={{ opacity: (running || !selectedModel) ? 0.6 : 1, display: 'flex', alignItems: 'center', gap: 8 }}
         >
-          {running ? '⏳ Running…' : '⚡ Run Evaluation'}
+          {running ? <><Loader2 size={16} className="animate-spin" /> Running…</> : <><Play size={16} fill="currentColor" /> Run Evaluation</>}
         </button>
       </div>
 
       {error && (
-        <div style={{ background: 'rgba(239,68,68,0.1)', border: '1px solid rgba(239,68,68,0.3)', borderRadius: 8, padding: '10px 16px', marginBottom: 16 }}>
-          <span style={{ color: 'var(--neon-red)', fontSize: 13 }}>⚠ {error}</span>
+        <div style={{ background: 'rgba(239,68,68,0.1)', border: '1px solid rgba(239,68,68,0.3)', borderRadius: 8, padding: '10px 16px', marginBottom: 16, display: 'flex', alignItems: 'center', gap: 10 }}>
+          <AlertTriangle size={16} className="text-red" />
+          <span style={{ color: 'var(--neon-red)', fontSize: 13 }}>{error}</span>
         </div>
       )}
 
@@ -104,8 +115,8 @@ export default function Evaluate() {
       {modelsLoading ? (
         <div style={{ textAlign: 'center', padding: '20px 0', color: 'var(--text-muted)' }}>Loading models…</div>
       ) : modelList.length === 0 ? (
-        <div className="glass-card p-6 mb-6 text-center" style={{ opacity: 0.6 }}>
-          <div style={{ fontSize: 36, marginBottom: 8 }}>🤖</div>
+        <div className="glass-card p-8 mb-6 text-center" style={{ opacity: 0.6 }}>
+          <div style={{ marginBottom: 12 }}><Network size={48} className="mx-auto text-muted" /></div>
           <div className="text-secondary">No trained models yet. Complete a training run first.</div>
         </div>
       ) : (
@@ -153,7 +164,7 @@ export default function Evaluate() {
         <div className="grid mb-6" style={{ gridTemplateColumns: 'repeat(5, 1fr)', gap: 12 }}>
           {[
             { label: 'mAP@50',    value: (evalResult?.map50    ?? selectedModel?.map50    ?? 0).toFixed ? Number(evalResult?.map50    ?? selectedModel?.map50    ?? 0).toFixed(3) : '—', color: 'var(--neon-blue)' },
-            { label: 'mAP@50-95', value: (evalResult?.map50_95 ?? selectedModel?.map50_95 ?? 0).toFixed ? Number(evalResult?.map50_95 ?? selectedModel?.map50_95 ?? 0).toFixed(3) : '—', color: 'var(--neon-violet)' },
+            { label: 'mAP@50-95', value: (evalResult?.map95    ?? selectedModel?.map95    ?? 0).toFixed ? Number(evalResult?.map95    ?? selectedModel?.map95    ?? 0).toFixed(3) : '—', color: 'var(--neon-violet)' },
             { label: 'Precision', value: evalResult ? Number(evalResult.precision ?? 0).toFixed(3) : '—', color: 'var(--neon-cyan)' },
             { label: 'Recall',    value: evalResult ? Number(evalResult.recall    ?? 0).toFixed(3) : '—', color: 'var(--neon-green)' },
             { label: 'FPS',       value: evalResult ? Math.round(evalResult.fps ?? 0) : '—',               color: 'var(--neon-orange)' },
@@ -254,8 +265,8 @@ export default function Evaluate() {
           </div>
         </div>
       ) : !evalResult && selectedModel && (
-        <div className="glass-card p-8 text-center" style={{ opacity: 0.5 }}>
-          <div style={{ fontSize: 36, marginBottom: 8 }}>📊</div>
+        <div className="glass-card p-12 text-center" style={{ opacity: 0.5 }}>
+          <div style={{ marginBottom: 16 }}><BarChart2 size={48} className="mx-auto text-muted" /></div>
           <div className="text-secondary text-sm">Click "Run Evaluation" to generate confusion matrix and per-class metrics.</div>
         </div>
       )}

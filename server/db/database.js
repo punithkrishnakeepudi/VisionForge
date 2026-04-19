@@ -52,6 +52,8 @@ export function initDb() {
       split TEXT NOT NULL DEFAULT 'train',
       status TEXT NOT NULL DEFAULT 'unannotated',
       tags TEXT DEFAULT '[]',
+      hash TEXT,
+      batch_name TEXT,
       thumb_path TEXT,
       created_at INTEGER NOT NULL DEFAULT (unixepoch()),
       updated_at INTEGER NOT NULL DEFAULT (unixepoch())
@@ -101,6 +103,15 @@ export function initDb() {
       created_at INTEGER NOT NULL DEFAULT (unixepoch())
     );
 
+    -- Activity Log
+    CREATE TABLE IF NOT EXISTS activity (
+      id TEXT PRIMARY KEY,
+      project_id TEXT REFERENCES projects(id) ON DELETE CASCADE,
+      type TEXT NOT NULL,
+      description TEXT NOT NULL,
+      timestamp INTEGER NOT NULL DEFAULT (unixepoch())
+    );
+
     -- Indexes
     CREATE INDEX IF NOT EXISTS idx_images_project ON images(project_id);
     CREATE INDEX IF NOT EXISTS idx_images_split   ON images(split);
@@ -109,6 +120,8 @@ export function initDb() {
     CREATE INDEX IF NOT EXISTS idx_classes_project ON classes(project_id);
     CREATE INDEX IF NOT EXISTS idx_versions_project ON versions(project_id);
     CREATE INDEX IF NOT EXISTS idx_runs_project ON training_runs(project_id);
+    CREATE INDEX IF NOT EXISTS idx_activity_timestamp ON activity(timestamp);
+    CREATE INDEX IF NOT EXISTS idx_images_hash ON images(hash);
   `)
   console.log('[DB] SQLite initialized at', DB_PATH)
   return db
