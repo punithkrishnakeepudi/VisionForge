@@ -1,0 +1,11 @@
+node_modules
+.next
+.git
+.vscode
+*.log
+dist
+build
+.visionforge
+data
+docker-compose.yml
+Dockerfile

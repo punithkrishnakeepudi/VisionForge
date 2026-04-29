@@ -1,48 +1,67 @@
-version: '3.9'
-
 services:
-  app:
+  sam-service:
     build:
-      context: .
-      dockerfile: Dockerfile.node
+      context: ./apps/sam_service
+      dockerfile: Dockerfile
     ports:
-      - "7071:7071"
+      - "8000:8000"
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "wget", "--spider", "-q", "http://localhost:8000/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+  backend:
+    build:
+      context: ./apps/server
+      dockerfile: Dockerfile
+    ports:
+      - "3001:3001"
     volumes:
-      - visionforge_data:/app/data
+      - visionforge_data:/root/.visionforge
     environment:
-      - NODE_ENV=production
-      - PORT=7071
-      - PYTHON_BRIDGE_PORT=7072
-      - DATA_DIR=/app/data
+      - PORT=3001
+      - ALLOWED_ORIGINS=http://localhost:3000
+      - SAM_SERVICE_URL=http://sam-service:8000
+      - TRAIN_SERVICE_URL=http://train-service:8001
     depends_on:
-      python:
+      sam-service:
         condition: service_healthy
     restart: unless-stopped
     healthcheck:
-      test: ["CMD", "wget", "-qO-", "http://localhost:7071/api/health"]
-      interval: 30s
-      timeout: 5s
-      retries: 3
-
-  python:
-    build:
-      context: .
-      dockerfile: Dockerfile.python
-    ports:
-      - "7072:7072"
-    volumes:
-      - visionforge_data:/app/data
-    environment:
-      - PYTHON_BRIDGE_PORT=7072
-      - DATA_DIR=/app/data
-    restart: unless-stopped
-    healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:7072/health"]
+      test: ["CMD", "node", "-e", "fetch('http://localhost:3001/api/projects').then(r => r.ok ? process.exit(0) : process.exit(1))"]
       interval: 30s
       timeout: 10s
-      start_period: 30s
       retries: 3
+
+  train-service:
+    build:
+      context: ./apps/train_service
+      dockerfile: Dockerfile
+    ports:
+      - "8001:8001"
+    volumes:
+      - visionforge_data:/root/.visionforge
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "wget", "--spider", "-q", "http://localhost:8001/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+  frontend:
+    build:
+      context: ./apps/web
+      dockerfile: Dockerfile
+    ports:
+      - "3000:3000"
+    environment:
+      - NEXT_PUBLIC_API_URL=http://localhost:3001
+    depends_on:
+      backend:
+        condition: service_healthy
+    restart: unless-stopped
 
 volumes:
   visionforge_data:
-    driver: local

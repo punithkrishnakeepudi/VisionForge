@@ -1,0 +1,32 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --background: #0F0F1E;
+  --foreground: #ffffff;
+}
+
+body {
+  background-color: var(--background);
+  color: var(--foreground);
+  font-family: var(--font-inter), sans-serif;
+}
+
+@layer components {
+  .glass-panel {
+    @apply bg-[rgba(15,15,30,0.8)] backdrop-blur-md border border-[rgba(124,58,237,0.2)];
+  }
+  
+  .neon-purple {
+    @apply text-[#7C3AED] drop-shadow-[0_0_8px_rgba(124,58,237,0.5)];
+  }
+  
+  .btn-primary {
+    @apply bg-[#7C3AED] hover:bg-[#6D28D9] text-white px-6 py-2 rounded-md transition-all duration-300 flex items-center gap-2;
+  }
+  
+  .btn-secondary {
+    @apply border border-[rgba(124,58,237,0.5)] hover:bg-[rgba(124,58,237,0.1)] text-white px-6 py-2 rounded-md transition-all duration-300 flex items-center gap-2;
+  }
+}

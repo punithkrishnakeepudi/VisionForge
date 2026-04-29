@@ -1,15 +1,40 @@
 {
-  "name": "visionforge",
-  "version": "0.1.0",
-  "private": true,
-  "description": "Open-source computer vision annotation and training platform",
-  "type": "module",
-  "scripts": {
-    "dev":    "node start.js --dev",
-    "start":  "node start.js",
-    "server": "cd server && node --watch index.js",
-    "client": "cd client && npm run dev -- --port 7070"
+  "name": "anotation-tool",
+  "version": "1.0.0",
+  "description": "",
+  "main": "index.js",
+  "directories": {
+    "doc": "doc"
   },
-  "keywords": ["computer-vision", "annotation", "yolo", "object-detection"],
-  "license": "MIT"
+  "workspaces": [
+    "apps/*"
+  ],
+  "scripts": {
+    "dev": "concurrently \"npm run dev --workspace=apps/web\" \"npm run dev --workspace=apps/server\"",
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/punithkrishnakeepudi/VisionForge.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "bugs": {
+    "url": "https://github.com/punithkrishnakeepudi/VisionForge/issues"
+  },
+  "homepage": "https://github.com/punithkrishnakeepudi/VisionForge#readme",
+  "dependencies": {
+    "clsx": "^2.1.1",
+    "framer-motion": "^12.38.0",
+    "lucide-react": "^1.11.0",
+    "next": "^16.2.4",
+    "react": "^18.2.0",
+    "react-dom": "^18.2.0",
+    "tailwind-merge": "^3.5.0"
+  },
+  "devDependencies": {
+    "concurrently": "^9.2.1"
+  }
 }
